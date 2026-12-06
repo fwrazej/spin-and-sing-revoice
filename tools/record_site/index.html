@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recording session</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1c1b19; --muted: #6b6860; --line: #e2dfd7;
+    --accent: #2f6f5e; --accent-ink: #ffffff; --rec: #d23b2e; --good: #2f7d4f; --warn: #b7791f;
+    --sing: #6b4fb3; --say: #1f5fa8; --sound: #b5541f; --laugh: #a8326b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151513; --panel: #1f1f1c; --ink: #f1efe8; --muted: #9c988d; --line: #34332e;
+      --accent: #5fb89f; --accent-ink: #0d1a16; --rec: #ef5a4c; --good: #62c28a; --warn: #e0a84a;
+      --sing: #a891e6; --say: #7fb2ec; --sound: #eb9a6b; --laugh: #e585b3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel);
+    border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 20px;
+    align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .progress { flex: 1; min-width: 200px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px;
+    max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } nav { max-height: 220px; } }
+  nav { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    max-height: calc(100vh - 110px); overflow-y: auto; position: sticky; top: 76px; align-self: start; }
+  nav h3 { margin: 0; padding: 10px 14px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--muted); background: var(--bg); position: sticky; top: 0; }
+  nav button { display: flex; width: 100%; text-align: left; gap: 8px; padding: 7px 14px;
+    background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+    border-left: 3px solid transparent; }
+  nav button { scroll-margin-top: 44px; }
+  nav button:hover { background: var(--bg); }
+  nav button.current { border-left-color: var(--accent); background: var(--bg); font-weight: 600; }
+  nav .tick { width: 18px; color: var(--good); flex: none; }
+  main { min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 24px; margin-bottom: 16px; }
+  .section { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  .note { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  h2 { margin: 0 0 14px; font-size: 22px; font-weight: 600; }
+  .steps { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 10px; }
+  .steps li { display: flex; gap: 12px; align-items: baseline; }
+  .tag { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 6px; color: #fff; min-width: 74px; text-align: center; }
+  .tag.say { background: var(--say); } .tag.sing { background: var(--sing); }
+  .tag.sound { background: var(--sound); } .tag.laugh { background: var(--laugh); }
+  .text { font-size: 30px; line-height: 1.25; font-weight: 600; }
+  .text.sound, .text.laugh { font-style: italic; font-weight: 500; }
+  .meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 15px; }
+  .chip { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px;
+    color: var(--ink); font-weight: 600; }
+  .how { margin: 10px 0 0; color: var(--muted); }
+  .controls { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  button.rec { width: 92px; height: 92px; border-radius: 50%; border: 5px solid var(--rec);
+    background: var(--panel); cursor: pointer; display: grid; place-items: center; flex: none; }
+  button.rec::after { content: ""; width: 40px; height: 40px; border-radius: 50%; background: var(--rec);
+    transition: all .15s; }
+  button.rec.on::after { border-radius: 8px; width: 34px; height: 34px; }
+  button.rec:disabled { opacity: .4; cursor: not-allowed; }
+  .btn { background: var(--bg); border: 1px solid var(--line); color: var(--ink); font: inherit;
+    padding: 10px 18px; border-radius: 10px; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .state { font-size: 18px; min-height: 28px; }
+  .state.saved { color: var(--good); } .state.err { color: var(--rec); } .state.busy { color: var(--warn); }
+  .timer { font-variant-numeric: tabular-nums; font-size: 20px; color: var(--muted); min-width: 56px; }
+  .count { position: fixed; inset: 0; display: none; place-items: center; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); font-size: 160px; font-weight: 700; }
+  .count.on { display: grid; }
+  .meter { height: 14px; background: var(--line); border-radius: 7px; overflow: hidden; position: relative; }
+  .meter > div { height: 100%; width: 0; background: var(--good); transition: width .05s linear, background .1s; }
+  .meter .hold { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); opacity: .6; left: 0; }
+  .meterbox { flex: 1; min-width: 180px; }
+  .verdict { font-size: 14px; color: var(--muted); margin-top: 4px; min-height: 21px; }
+  .mic { border-left: 4px solid var(--accent); }
+  .mic p { margin: 6px 0; }
+  .mic.compact h2, .mic.compact p { display: none; }
+  .mic.compact { padding: 12px 24px; }
+  #recCard { position: sticky; bottom: 12px; box-shadow: 0 -6px 18px rgba(0,0,0,.12); z-index: 4; }
+  .keys { color: var(--muted); font-size: 14px; }
+  kbd { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; font: inherit; font-size: 13px; }
+  .done { text-align: center; }
+  .hidden { display: none !important; }
+  label.opt { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Recording session</h1>
+  <div class="progress">
+    <div id="progressText" aria-live="polite">Loading...</div>
+    <div class="bar"><div id="progressBar"></div></div>
+  </div>
+  <label class="opt"><input type="checkbox" id="optCount" checked> 3-2-1 count-in</label>
+  <label class="opt"><input type="checkbox" id="optAuto"> Go to the next clip after saving</label>
+</header>
+
+<div class="layout">
+  <nav id="nav" aria-label="All clips"></nav>
+  <main>
+    <section class="card mic" id="micCard">
+      <h2>First, check the microphone</h2>
+      <p>Sit in a quiet room, switch off fans, and keep your mouth about a hand's width (15 to 20 cm) from the mic. Wearing headphones avoids echo. If you're both singing, stand close together and share one microphone.</p>
+      <div class="controls">
+        <button class="btn primary" id="micBtn">Allow the microphone</button>
+        <div class="meterbox">
+          <div class="meter"><div id="meterFill"></div><div class="hold" id="meterHold"></div></div>
+          <div class="verdict" id="verdict">Press the button, then say something.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card hidden" id="clipCard">
+      <div class="section" id="sectionName"></div>
+      <h2 id="clipTitle"></h2>
+      <ul class="steps" id="steps"></ul>
+      <div class="meta">
+        <span>Who: <span class="chip" id="who"></span></span>
+        <span id="clipId"></span>
+      </div>
+      <p class="how" id="how"></p>
+      <p class="note" id="sectionNote"></p>
+    </section>
+
+    <section class="card hidden" id="recCard">
+      <div class="controls">
+        <button class="rec" id="recBtn" aria-label="Record" disabled></button>
+        <div>
+          <div class="state" id="state" aria-live="polite">Allow the microphone first.</div>
+          <div class="timer" id="timer">0.0 s</div>
+        </div>
+        <div class="meterbox">
+          <div class="meter"><div id="meterFill2"></div><div class="hold" id="meterHold2"></div></div>
+          <div class="verdict" id="verdict2"></div>
+        </div>
+      </div>
+      <div class="controls" style="margin-top:16px">
+        <button class="btn" id="backBtn">&larr; Back</button>
+        <button class="btn" id="playBtn" disabled>Play it back</button>
+        <button class="btn primary" id="nextBtn">Next &rarr;</button>
+      </div>
+      <p class="keys">Shortcuts: <kbd>Space</kbd> record / stop &nbsp; <kbd>P</kbd> play back &nbsp; <kbd>Enter</kbd> or <kbd>&rarr;</kbd> next &nbsp; <kbd>&larr;</kbd> back. Recording again replaces the take (the old one is kept in recordings/_old).</p>
+    </section>
+
+    <section class="card done hidden" id="doneCard">
+      <h2>Every clip is recorded</h2>
+      <p>Lovely. Stop the recorder with Ctrl-C in the terminal. Then tell Claude, and the clips get trimmed, evened out and put on the card.</p>
+    </section>
+  </main>
+</div>
+
+<div class="count" id="count" aria-hidden="true"></div>
+<audio id="player"></audio>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KIND_LABEL = { say: "Say", sing: "Sing", sound: "Make the sound", laugh: "Laugh" };
+  const MAX_SECONDS = 45;
+  const state = { clips: [], notes: {}, status: {}, idx: 0, stream: null, ctx: null, analyser: null,
+    recorder: null, chunks: [], recording: false, counting: false, started: 0, ticker: null,
+    mime: "", pendingBlob: null, peakHold: 0, peakAt: 0 };
+
+  function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+  function clip() { return state.clips[state.idx]; }
+  function savedCount() { return state.clips.filter((c) => state.status[c.id]).length; }
+
+  async function load() {
+    const [script, status] = await Promise.all([fetch("/api/script"), fetch("/api/status")]);
+    const data = await script.json();
+    state.clips = data.clips; state.notes = data.notes; state.status = await status.json();
+    const first = state.clips.findIndex((c) => !state.status[c.id]);
+    state.idx = first === -1 ? 0 : first;
+    renderNav(); renderClip(); renderProgress();
+  }
+
+  function renderProgress() {
+    const n = savedCount(), total = state.clips.length;
+    $("progressText").textContent = `${n} of ${total} recorded`;
+    $("progressBar").style.width = `${(n / total) * 100}%`;
+    $("doneCard").classList.toggle("hidden", n !== total);
+  }
+
+  function renderNav() {
+    let html = "", section = "";
+    state.clips.forEach((c, i) => {
+      if (c.section !== section) { section = c.section; html += `<h3>${esc(section)}</h3>`; }
+      const tick = state.status[c.id] ? "&#10003;" : "";
+      html += `<button data-i="${i}" class="${i === state.idx ? "current" : ""}"><span class="tick">${tick}</span><span>${esc(c.title)}</span></button>`;
+    });
+    $("nav").innerHTML = html;
+    const cur = $("nav").querySelector(".current");
+    if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+
+  function renderClip() {
+    const c = clip();
+    if (!c) return;
+    $("sectionName").textContent = c.section;
+    $("clipTitle").textContent = c.title;
+    $("steps").innerHTML = c.segments.map((s) =>
+      `<li><span class="tag ${s.kind}">${KIND_LABEL[s.kind]}</span><span class="text ${s.kind}">${esc(s.text)}</span></li>`).join("");
+    $("who").textContent = c.who;
+    $("clipId").textContent = `File ${c.folder}/${String(c.track).padStart(3, "0")}`;
+    $("how").textContent = c.how;
+    const firstInSection = state.idx === 0 || state.clips[state.idx - 1].section !== c.section;
+    $("sectionNote").textContent = firstInSection ? (state.notes[c.section] || "") : "";
+    const s = state.status[c.id];
+    setState(s ? `Saved (${(s.size / 1024).toFixed(0)} KB). Record again to replace it.` : micReady() ? "Ready when you are." : "Allow the microphone first.",
+             s ? "saved" : "");
+    $("playBtn").disabled = !s;
+    $("backBtn").disabled = state.idx === 0;
+    $("nextBtn").disabled = state.idx === state.clips.length - 1;
+    $("timer").textContent = "0.0 s";
+    renderNav();
+  }
+
+  function setState(text, cls) { const el = $("state"); el.textContent = text; el.className = "state " + (cls || ""); }
+  function micReady() { return !!state.stream; }
+
+  function go(i) {
+    if (state.recording || state.counting) return;
+    if (i < 0 || i >= state.clips.length) return;
+    state.idx = i; state.pendingBlob = null; renderClip();
+  }
+
+  // ---- microphone ----
+  async function startMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      $("verdict").textContent = "This browser can't record. Use Chrome or Safari.";
+      return;
+    }
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    } catch (e) {
+      $("verdict").textContent = "The microphone is blocked. Click the lock icon in the address bar and allow it, then reload.";
+      return;
+    }
+    state.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = state.ctx.createMediaStreamSource(state.stream);
+    state.analyser = state.ctx.createAnalyser();
+    state.analyser.fftSize = 1024;
+    src.connect(state.analyser);
+    $("micBtn").textContent = "Microphone is on";
+    $("micBtn").disabled = true;
+    $("micCard").classList.add("compact");
+    $("clipCard").classList.remove("hidden");
+    $("recCard").classList.remove("hidden");
+    $("recBtn").disabled = false;
+    renderClip();
+    meterLoop();
+  }
+
+  function meterLoop() {
+    const buf = new Float32Array(state.analyser.fftSize);
+    const tick = () => {
+      state.analyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; }
+      const now = performance.now();
+      if (peak >= state.peakHold || now - state.peakAt > 1200) { state.peakHold = peak; state.peakAt = now; }
+      for (const suf of ["", "2"]) {
+        $("meterFill" + suf).style.width = Math.min(100, peak * 100) + "%";
+        $("meterFill" + suf).style.background = peak > 0.95 ? "var(--rec)" : peak > 0.7 ? "var(--warn)" : "var(--good)";
+        $("meterHold" + suf).style.left = Math.min(99.5, state.peakHold * 100) + "%";
+      }
+      const h = state.peakHold;
+      const msg = h < 0.03 ? "Hardly any sound. Move closer, or check the right microphone is selected."
+        : h < 0.12 ? "A bit quiet. Move a little closer or sing out more."
+        : h < 0.95 ? "Good level." : "Too loud, it's clipping. Move back a little.";
+      $("verdict").textContent = msg;
+      $("verdict2").textContent = (state.recording || state.counting) ? msg : "";
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  // ---- recording ----
+  function pickMime() {
+    for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
+      if (MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return "";
+  }
+  function extFor(mime) {
+    return mime.includes("webm") ? "webm" : mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : "webm";
+  }
+
+  async function toggleRecord() {
+    if (!micReady()) return;
+    if (state.counting) { cancelCount(); return; }
+    if (state.recording) { stopRecording(); return; }
+    if ($("optCount").checked) { await countIn(); if (!state.counting) return; }
+    beginRecording();
+  }
+
+  let countCancelled = false;
+  function cancelCount() { countCancelled = true; }
+  async function countIn() {
+    state.counting = true; countCancelled = false;
+    $("count").classList.add("on");
+    for (const n of [3, 2, 1]) {
+      $("count").textContent = n;
+      setState("Get ready...", "busy");
+      await new Promise((r) => setTimeout(r, 800));
+      if (countCancelled) break;
+    }
+    $("count").classList.remove("on");
+    if (countCancelled) { state.counting = false; setState("Cancelled.", ""); renderClipState(); }
+  }
+  function renderClipState() { const s = state.status[clip().id]; if (s) setState(`Saved (${(s.size / 1024).toFixed(0)} KB). Record again to replace it.`, "saved"); }
+
+  function beginRecording() {
+    state.counting = false;
+    state.mime = pickMime();
+    state.chunks = [];
+    state.recorder = new MediaRecorder(state.stream, state.mime ? { mimeType: state.mime } : undefined);
+    state.recorder.ondataavailable = (e) => { if (e.data && e.data.size) state.chunks.push(e.data); };
+    state.recorder.onstop = onRecorded;
+    state.recorder.start();
+    state.recording = true; state.started = performance.now();
+    $("recBtn").classList.add("on");
+    setState("Recording... press Space or the button when you're done.", "busy");
+    state.ticker = setInterval(() => {
+      const secs = (performance.now() - state.started) / 1000;
+      $("timer").textContent = secs.toFixed(1) + " s";
+      if (secs >= MAX_SECONDS) stopRecording();
+    }, 100);
+  }
+
+  function stopRecording() {
+    if (!state.recording) return;
+    state.recording = false;
+    clearInterval(state.ticker);
+    $("recBtn").classList.remove("on");
+    state.recorder.stop();
+  }
+
+  async function onRecorded() {
+    const secs = (performance.now() - state.started) / 1000;
+    const type = state.recorder.mimeType || state.mime || "audio/webm";
+    if (secs < 0.4 || !state.chunks.length) { setState("That was too short, so I didn't keep it. Try again.", "err"); renderClipState(); return; }
+    state.pendingBlob = { blob: new Blob(state.chunks, { type }), ext: extFor(type), id: clip().id };
+    await upload();
+  }
+
+  async function upload() {
+    const p = state.pendingBlob;
+    if (!p) return;
+    setState("Saving...", "busy");
+    try {
+      const r = await fetch(`/api/save?id=${p.id}&ext=${p.ext}`, { method: "POST", headers: { "X-Recorder": "1", "Content-Type": p.blob.type }, body: p.blob });
+      if (!r.ok) throw new Error(await r.text());
+      const info = await r.json();
+      state.status[p.id] = { file: info.file, size: info.size, mtime: info.mtime };
+      state.pendingBlob = null;
+      renderNav(); renderProgress();
+      if (clip().id === p.id) {
+        setState(`Saved ✓ (${(info.size / 1024).toFixed(0)} KB). Play it back, or record again to replace it.`, "saved");
+        $("playBtn").disabled = false;
+        if ($("optAuto").checked) setTimeout(() => go(state.idx + 1), 500);
+      }
+    } catch (e) {
+      setState("Couldn't save that. Press Play to check it, or record it again. (" + e.message + ")", "err");
+    }
+  }
+
+  function playBack() {
+    const s = state.status[clip().id];
+    if (!s) return;
+    const a = $("player");
+    a.src = `/recordings/${s.file}?t=${s.mtime}`;
+    a.currentTime = 0;
+    a.play().catch(() => setState("Couldn't play that file in this browser.", "err"));
+  }
+
+  // ---- wiring ----
+  $("micBtn").addEventListener("click", startMic);
+  $("recBtn").addEventListener("click", () => { toggleRecord(); $("recBtn").blur(); });
+  $("playBtn").addEventListener("click", () => { playBack(); $("playBtn").blur(); });
+  $("backBtn").addEventListener("click", () => { go(state.idx - 1); $("backBtn").blur(); });
+  $("nextBtn").addEventListener("click", () => { go(state.idx + 1); $("nextBtn").blur(); });
+  $("nav").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) go(Number(b.dataset.i)); });
+  document.addEventListener("keydown", (e) => {
+    if (!micReady() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Space") { e.preventDefault(); if (!e.repeat) toggleRecord(); }
+    else if (e.key === "p" || e.key === "P") playBack();
+    else if (e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); go(state.idx + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); go(state.idx - 1); }
+  });
+  window.addEventListener("beforeunload", (e) => { if (state.recording) { e.preventDefault(); e.returnValue = ""; } });
+
+  load().catch(() => { $("progressText").textContent = "Couldn't load the clip list. Is the recording server still running?"; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+build/
+.DS_Store
+# Photos carry GPS location tags : strip them before sharing any.
+photos/
+# Raw voice recordings stay local (back them up separately).
+recordings/
+
+# Your real song lines and singer names (see tools/lyrics.py)
+tools/private_lyrics.py
